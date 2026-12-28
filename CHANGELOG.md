@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (not released)
+## 2.0.0 (29 December 2026)
 
 First release as a package. The viewer is frame 1.0 from skill release v2.0.0 with no change in behaviour: only `@component` comments were added.
 
