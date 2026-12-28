@@ -1,0 +1,16 @@
+name: Test
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm run registry -- --check
+      # Packs, installs and builds. The browser checks need a graphics card to finish in reasonable time: run npm test before a release.
+      - run: node scripts/test.mjs --quick

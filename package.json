@@ -1,0 +1,22 @@
+{
+  "name": "@haophuc/fusion-anatomy-frame",
+  "version": "2.0.0",
+  "description": "The shared viewer, checks and build of every Fusion Anatomy machine. A machine brings its data, geometry and config.",
+  "license": "MIT",
+  "type": "module",
+  "repository": "github:HaoPhuc/fusion-anatomy-frame",
+  "bin": { "fusion-frame": "bin/fusion-frame.mjs" },
+  "exports": {
+    ".": "./lib/assemble.mjs",
+    "./contract": "./lib/contract.mjs",
+    "./components.json": "./components.json",
+    "./site/*": "./site/*",
+    "./package.json": "./package.json"
+  },
+  "files": ["bin", "lib", "site", "template", "docs", "components.json", "COMPONENTS.md", "CHANGELOG.md", "THIRD-PARTY.md", "LICENSE"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "registry": "node scripts/registry.mjs",
+    "test": "node scripts/registry.mjs --check && node scripts/test.mjs"
+  }
+}

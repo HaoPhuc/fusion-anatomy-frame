@@ -1,0 +1,6 @@
+.frame/
+dist/
+out/
+node_modules/
+private/
+.claude/

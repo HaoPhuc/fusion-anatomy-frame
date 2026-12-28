@@ -1,0 +1,17 @@
+name: Release
+on:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run registry -- --check && node scripts/test.mjs --quick
+      - run: npm pack
+      - run: gh release create "$GITHUB_REF_NAME" ./*.tgz --verify-tag --title "Frame $GITHUB_REF_NAME" --notes "See CHANGELOG.md."
+        env: { GH_TOKEN: '${{ github.token }}' }
