@@ -234,6 +234,7 @@ dialog header{display:flex;align-items:center;justify-content:space-between;font
 #inspBody .lawson text.own{fill:var(--ink);font-weight:650}
 #inspBody .axis-note{margin:0 0 2px;color:var(--muted);font-size:12px}
 #inspBody a.ref{color:var(--hi-text);font-size:12px;text-decoration:none}
+#inspBody p>a.ref{vertical-align:baseline}/* raised, it runs into the line above when it starts a line */
 #inspBody :is(.lawson,.axis-note)~table{width:100%;font-size:13px;border-collapse:collapse;line-height:1.45}
 #inspBody :is(.lawson,.axis-note)~table td{padding:8px 0;border-bottom:1px solid var(--edge);vertical-align:top}
 #inspBody :is(.lawson,.axis-note)~table td:first-child{width:46%;padding-right:10px;color:var(--muted)}

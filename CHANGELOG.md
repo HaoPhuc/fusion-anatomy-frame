@@ -12,6 +12,7 @@ New, and optional for a machine:
 Fixed:
 
 - The label that names the part under the pointer is visible again. It was drawn at opacity 0 on every machine with the frame. It also stays clear of the pointer at the right and lower edges.
+- A source link that starts a line in a paragraph no longer runs into the line above it.
 - The data check counts a source that only the Lawson chart, run guide, history or introduction cites.
 
 ## 2.0.0 (29 December 2026)
