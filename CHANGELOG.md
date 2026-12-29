@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0 (not released yet)
+## 2.1.0 (29 December 2026)
 
 New, and optional for a machine:
 
