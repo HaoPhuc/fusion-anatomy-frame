@@ -131,6 +131,7 @@
         <button type="button" id="bAll" title="Every piece, or pick one with the arrows">All</button>
         <button type="button" id="bNext" title="Next piece (.)" aria-label="Next piece">›</button>
       </span>
+      <span class="step" id="unitNav" role="group" aria-label="Which unit" hidden><button type="button" id="unitBack" title="Back to the whole piece (Esc)"></button><label><span id="unitName"></span> <select id="unitNum" title="Which one (, and .)"></select></label></span>
       <button type="button" id="bAsm" aria-pressed="false" title="Show every part of this assembly together" hidden>Whole assembly</button>
       <button type="button" id="bApart" class="toggle" aria-pressed="false" title="Take the part apart into its sub-parts (T)">Take apart<span class="ind" aria-hidden="true"></span></button>
       <label class="slide" id="apartWrap" hidden title="How far the sub-parts move apart ([ and ])">Spread <input type="range" id="sApart" min="0.4" max="2.5" step="0.05" value="1" aria-label="Take-apart distance"><output id="oApart">1.0×</output></label>

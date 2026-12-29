@@ -1,7 +1,7 @@
 <!-- Written by scripts/registry.mjs. Change the source, then run npm run registry. -->
 # The contract between the frame and a machine
 
-Contract schema 1, frame 2.0.0. Every build checks a machine against it and stops on a mistake.
+Contract schema 1, frame 2.1.0. Every build checks a machine against it and stops on a mistake.
 
 ## Files a machine brings
 
@@ -44,6 +44,7 @@ A machine never holds a file of the frame. Its own check suites go in `checks/`:
 | `matte` | array |  | Tones without a metallic sheen. |
 | `fine` | array |  | Tones left out of the x-ray ghost. |
 | `ghost` | object |  | X-ray strength per theme. |
+| `pointAt` | string |  | 'piece' lights the one piece under the pointer and rings the pointer. Without it the whole part lights up. |
 
 ### Hooks
 
@@ -58,6 +59,39 @@ A machine never holds a file of the frame. Its own check suites go in `checks/`:
 
 `setup` and `run` receive `window.__app`. A machine may call these: `addTool` `closeInstall` `endInspect` `homeView` `inspect` `iso` `openInstall` `plasmaUniforms` `redraw` `relink` `select` `setApart` `setExplode` `setFocus` `setMode` `setPlasma` `setSpread` `setStep` `setView` `showPane` `state` `toast`.
 Everything else on it serves the checks and can change in a minor release.
+
+## What `MachineGeometry.build` returns in machine.js
+
+| Name | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `root` | object | yes | The group with every piece. |
+| `pieces` | array | yes | Every piece, from piece(). |
+| `assembly` | object |  | Where each member of DOCS.ASSEMBLY goes. |
+| `unit` | object |  | One of many equal units on a part that can be cut open. Fields below. |
+
+### The unit view
+
+A part can hold many equal units, such as the plasma-facing units of a divertor. Give each piece two drawings: the rows, with `mode: 'array'` and
+`userData.perUnit` when one unit takes several instances, and one opened unit with `mode: 'unit'`. `unit` then holds:
+
+| Name | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `part` | string | yes | The part that holds the units. |
+| `count` | number | yes | Units on one piece. |
+| `home` | number | yes | The unit that opens first, counted from 1. |
+| `name` | string | yes | Short name of a unit, such as PFU. |
+| `back` | string | yes | Name of the whole piece, on the way back. |
+| `button` | string | yes | The button in the record, such as Inside a PFU. |
+| `subs` | array | yes | Sub-parts shown inside the unit. |
+| `angleOf` | function | yes | (n from 0): degrees about the vertical axis of the piece at which unit n sits. The unit is drawn at 0. |
+| `only` | array |  | Sub-parts drawn only inside the unit. Their sheet opens it. |
+| `note` | string |  | Sentence in the record while it is open. |
+| `hint` | array |  | Two sentences in the record: with every piece shown, and with one piece shown. |
+| `az` | number |  | Turns the view this many degrees from userData.az of the piece, to face the cut. |
+| `el` | number |  | Height of that view in degrees. |
+| `open` | array |  | Points of a long unit that the view frames instead of its whole length. |
+
+A step of `RUN` with `go: 'part'` can set `unit: n` or `apart: true`. `EXAMPLE.unit` opens a unit as the worked example.
 
 ## `window.MACHINE_DOCS` in data.js
 

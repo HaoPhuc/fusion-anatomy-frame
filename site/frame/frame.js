@@ -456,7 +456,7 @@ paint.instanced = (geometry, tone, matrices, o) => {
 const dev = window.MachineGeometry.build(THREE, paint);
 scene.add(dev.root);
 dev.root.updateMatrixWorld(true);
-const pieces = dev.pieces;
+const pieces = dev.pieces, UNIT = dev.unit || null, PIECE = MACHINE.pointAt === 'piece';
 const piecesOf = new Map();
 const subNames = new Set();
 for (const pc of pieces) {
@@ -658,7 +658,7 @@ const postScene = new THREE.Scene(), postCam = new THREE.Camera();
 // @component state: What is selected, hidden, cut, exploded or inspected.
 // ---------- State ----------
 const state = { plasma: HAS_PLASMA, cut: !!MACHINE.start?.cut, explode: false, spread: 1, ep: 0, spreadNow: 1, select: null, selPiece: null, hover: null };
-const iso = { part: null, asm: false, focus: null, apart: false, apartSpread: 1, apartNow: 1, step: null, context: true, pins: [], hot: null, saved: null, history: [] };
+const iso = { part: null, asm: false, focus: null, apart: false, apartSpread: 1, apartNow: 1, step: null, unit: 0, unitFrom: null, unitAt: 0, context: true, pins: [], hot: null, saved: null, history: [] };
 const keptBy = new Map(); // each part keeps its sheets for when you come back to it
 let dirty = true, hasDrawn = false, W = 1, H = 1, dpr = 1, lastCalls = 0, lastTris = 0;
 
@@ -693,6 +693,7 @@ function shownMesh(m){
  const pc=m.userData.piece,mode=m.userData.mode,id=m.userData.part;
  if(MACHINE.visible&&!MACHINE.visible(m,state,iso))return false;
  if(hiddenParts.has(id) && iso.part!==id)return false;
+ if(mode==='unit'||iso.unit)return !!iso.unit&&mode==='unit'&&iso.focus===pc;
  if(id==='plasma' && (!state.plasma||state.explode||iso.part) && iso.part!=='plasma')return false;
  if (!iso.part && state.cut&&!state.explode && (mode==='front'||pc.userData.front) && state.select!==id)return false;
  return true;
@@ -706,6 +707,7 @@ function bounds(list,at=goal,sub=null,each=null){
    if(!shownMesh(m)||sub&&m.userData.sub!==sub)continue;
    const o=pieceGoal(pc).addScaledVector(m.userData.ex,iso.apartSpread*subOff(pc,m.userData.sub));
    matrix.copy(pc.parent.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(o.x,o.y,o.z));
+   if(m.userData.mode==='unit')matrix.multiply(new THREE.Matrix4().makeRotationZ(UNIT.angleOf(iso.unit-1)*DEG));
    if(m.isInstancedMesh){
      const b=m.boundingBox;
      for(let j=0;j<8;j++)point(v.set(j&1?b.min.x:b.max.x,j&2?b.min.y:b.max.y,j&4?b.min.z:b.max.z).applyMatrix4(matrix));
@@ -717,7 +719,7 @@ function bounds(list,at=goal,sub=null,each=null){
  return out;
 }
 function frameParts(list,pad,sub=null){
- const {right,up,dir}=basis(goal.az,goal.el),b=bounds(list,goal,sub),ins=insets();
+ const {right,up,dir}=basis(goal.az,goal.el),open=iso.unit&&UNIT.open&&!sub,b=open?openBounds():bounds(list,goal,sub),ins=insets();
  const size=b.getSize(new V3()),c=b.getCenter(new V3());
  if(b.isEmpty())return;
  const zoomIn=(i)=>clamp(2*fit.half/(pad*Math.max(size.x/Math.max(W-i.r-4,40),size.y/Math.max(H-i.t-i.b,40))*H),ZMIN,ZMAX);
@@ -729,7 +731,7 @@ function frameParts(list,pad,sub=null){
  const scale=place(ins);
  // A small screen has no spare corner. A part that would lie under the axis marker gets the room beside it or below it, whichever leaves the part larger.
  const mark=$('triad').getBoundingClientRect();
- if(!iso.part||!narrow()||!mark.width||getComputedStyle($('triad')).visibility==='hidden')return;
+ if(open||!iso.part||!narrow()||!mark.width||getComputedStyle($('triad')).visibility==='hidden')return;
  const box=stage.getBoundingClientRect(),mx=mark.left+mark.width/2-box.left,my=mark.top+mark.height/2-box.top,near=mark.width/2+8;
  const tx=goal.target.dot(right),ty=goal.target.dot(up);let under=false;
  bounds(list,goal,sub,(q)=>{if(!under&&Math.hypot(W/2+(q.x-tx)*scale-mx,H/2-(q.y-ty)*scale-my)<near)under=true});
@@ -872,8 +874,8 @@ function refreshLit() {
         else if (iso.pins.includes(sub)) lit = 0.45;
         else if (h && h.part === part && h.sub === sub) lit = 0.3;
       } else if (iso.asm && h && h.part === part && inAsm(part)) lit = 0.3;
-    } else if (state.select === part) lit = 0.45;
-    else if (h && h.part === part) lit = 0.3;
+    } else if (state.select === part && (!PIECE || !state.selPiece || state.selPiece === pc)) lit = 0.45;
+    else if (h && h.part === part && (!h.piece || h.piece === pc.userData.label)) lit = 0.3;
     m.userData.lit = lit;
   }
   U.uFocus.value = solids.some((m) => m.userData.lit > 0.4) ? (iso.part ? 0.25 : 0.45) : 0;
@@ -909,8 +911,9 @@ function pickAt(x,y,exact=false){
  return {mesh,inst:null};
 }
 const nameOf = (hit) => {
-  const m = hit.mesh, pc = m.userData.piece, part = partById.get(m.userData.part);
+  const m = hit.mesh, pc = m.userData.piece, part = partById.get(m.userData.part), unit = unitAt(hit);
   if (!iso.part) return `${part.name} · ${pc.userData.label}`;
+  if (unit) return `${m.userData.sub} · ${UNIT.name} ${unit} of ${UNIT.count}`;
   if (iso.asm) return `${part.name} · ${m.userData.sub}`;
   return m.isInstancedMesh && hit.inst != null ? `${m.userData.sub}: ${hit.inst + 1} of ${m.count}` : m.userData.sub;
 };
@@ -953,6 +956,7 @@ function frameIsolated(dur = 0, delay = 0) {
 function inspect(id, focus = null, o = {}) {
   hud.zoom=null;
   if (!partById.has(id)) return;
+  leaveUnit();
   if(!piecesOf.get(id).includes(focus))focus=null;
   collapsePanel();const entering = !iso.part;
   if (entering) iso.saved = snapshot(goal);
@@ -970,7 +974,7 @@ function inspect(id, focus = null, o = {}) {
 function endInspect() {
   hud.zoom=null;
   if (!iso.part) return;
-  keptBy.set(iso.part, iso.pins);
+  leaveUnit();keptBy.set(iso.part, iso.pins);
   const was = iso.part;state.selPiece=iso.focus;iso.asm=false;
   Object.assign(iso, { part: null, focus: null, apart: false, step: null, pins: [], hot: null, history: [] });
   state.select = was;
@@ -981,7 +985,7 @@ function endInspect() {
 function setFocus(pc) {
   hud.zoom=null;
   if (!iso.part) return;
-  iso.asm = false; iso.focus = pc; iso.step = null;
+  leaveUnit(); iso.asm = false; iso.focus = pc; iso.step = null;
   if (!pc) iso.apart = false;
   refreshPieces(); refreshLit(); renderIsobar(); renderRecord();
   frameIsolated(0.9);
@@ -989,6 +993,7 @@ function setFocus(pc) {
 }
 function stepPiece(d) {
   if (!iso.part) return;
+  if (iso.unit) { setUnit(1 + (iso.unit - 1 + d + UNIT.count) % UNIT.count); return; }
   if (iso.asm) { const n = ASM.parts.length; readMember(ASM.parts[(ASM.parts.indexOf(iso.part) + d + n) % n]); return; }
   const list = piecesOf.get(iso.part);
   if (list.length < 2) return;
@@ -999,6 +1004,7 @@ function stepPiece(d) {
 function setApart(on) {
   hud.zoom=null;
   if (!iso.part) return;
+  leaveUnit();
   if (iso.asm) {
     iso.apart = !!on; iso.step = null;
     renderIsobar(); renderRecord(); frameIsolated(0.8); dirty = true;
@@ -1165,6 +1171,7 @@ function revealSheet(sub){
 }
 function showMe(sub){
  if(sub&&!subsOf(iso.part).has(sub))return;
+ if(sub)unitFor(sub);
  if(sub&&!iso.pins.includes(sub))keep(sub);
  hud.zoom=hud.zoom===sub?null:sub;
  frameIsolated(.65);renderSheets();
@@ -1175,12 +1182,46 @@ function back() {
   if(!$('isoMore').hidden)more(false);
   else if(hud.zoom)showMe(null);
   else if(hud.expanded)expandSheet(false);
+  else if (iso.unit) setUnit(0);
   else if (iso.part && iso.step != null) setStep(null);
   else if (iso.apart) setApart(false);
   else if (iso.asm) setAssembly(false);
   else if (iso.focus && piecesOf.get(iso.part).length > 1) setFocus(null);
   else if (iso.part) endInspect();
   else if (state.select) select(null);
+}
+// @component unit-view: One of many equal units on a part, cut open: pick it, step through them, share it. @since 2.1.0
+// Optional. The geometry returns unit (docs/CONTRACT.md); meshes with mode 'unit' show only here, and a click on a mesh with mode 'array' opens the unit it belongs to.
+for(const f of ['part','count','home','name','back','button','subs','angleOf'])if(UNIT&&UNIT[f]===undefined)console.error('unit.'+f+' is missing in machine.js. See docs/CONTRACT.md');
+const unitAt=(hit)=>UNIT&&!iso.unit&&hit.inst!=null&&hit.mesh.userData.mode==='array'?1+Math.floor(hit.inst/(hit.mesh.userData.perUnit||1)):0;
+const openingUnit=()=>!!iso.unit&&now()-iso.unitAt<.45; // the second click of a double-click belongs to opening the unit
+function leaveUnit(){if(iso.unit&&iso.unitFrom)Object.assign(goal,iso.unitFrom);iso.unit=0;iso.unitFrom=null} // back to the camera from before
+function setUnit(n){
+ if(!UNIT||iso.part!==UNIT.part)return;
+ n=clamp(Math.round(n)||0,0,UNIT.count);
+ if(n&&!iso.focus){const {dir}=basis(goal.az,goal.el);iso.focus=piecesOf.get(UNIT.part).reduce((a,b)=>a.userData.restBox.getCenter(new V3()).dot(dir)>b.userData.restBox.getCenter(new V3()).dot(dir)?a:b)}
+ if(n&&!iso.unit){iso.unitAt=now();if(UNIT.az!=null){iso.unitFrom={az:goal.az,el:goal.el};goal.az=(iso.focus.userData.az||0)+UNIT.az;goal.el=UNIT.el??goal.el}} // look at the cut face
+ if(!n)leaveUnit();
+ hud.zoom=null;iso.unit=n;iso.asm=false;iso.apart=false;iso.step=null;
+ if(n)for(const m of solids)if(m.userData.mode==='unit')m.rotation.z=UNIT.angleOf(n-1)*DEG;
+ refreshPieces();refreshLit();renderIsobar();renderRecord();frameIsolated(.85);
+ announce(n?UNIT.name+' '+n+' of '+UNIT.count:iso.focus.userData.label);
+}
+// A long thin unit is framed on the stretch where its layers end one after the other.
+function openBounds(){
+ const pc=iso.focus,{right,up,dir}=basis(goal.az,goal.el),o=pieceGoal(pc),out=new THREE.Box3(),q=new V3();
+ for(const p of UNIT.open){
+  q.copy(p).applyAxisAngle(new V3(0,0,1),UNIT.angleOf(iso.unit-1)*DEG).add(o).applyMatrix4(pc.parent.matrixWorld);
+  out.expandByPoint(q.set(q.dot(right),q.dot(up),q.dot(dir)));
+ }
+ return out.expandByScalar(3/SCALE.cmPerUnit);
+}
+// A sub-part drawn only inside the unit, or only outside it, brings its own view.
+function unitFor(sub){if(UNIT&&iso.part===UNIT.part){if(!iso.unit&&(UNIT.only||[]).includes(sub))setUnit(UNIT.home);else if(iso.unit&&!UNIT.subs.includes(sub))setUnit(0)}}
+if(UNIT){
+ for(let j=1;j<=UNIT.count;j++)$('unitNum').append(new Option(String(j),String(j)));
+ $('unitName').textContent=UNIT.name;$('unitBack').textContent='‹ '+UNIT.back;
+ $('unitNum').onchange=e=>setUnit(+e.target.value);$('unitBack').onclick=()=>setUnit(0);
 }
 // @component themes: The four themes: Colour, Greyscale, Blueprint and Hologram.
 function setTheme(name, o = {}) {
@@ -1240,6 +1281,7 @@ function makeThumbnails(){
  for(const p of DOCS.PARTS){
   const paths=[],box=new THREE.Box2();
   for(const pc of piecesOf.get(p.id))for(const m of pc.children){
+   if(m.userData.mode==='unit')continue;
    const attr=m.geometry.attributes.position,idx=m.geometry.index,total=idx?.count||attr.count;
    const step=3*Math.ceil(total/3600);
    const instances=m.isInstancedMesh?m.count:1;
@@ -1365,11 +1407,11 @@ function renderList(){
 }
 const machineDrawing = MACHINE.drawing(window.MachineGeometry.D);
 // The worked example: one part, or the whole assembly, laid open.
-function openExample(){const x=DOCS.EXAMPLE;if(x.assembly){setAssembly(true,ASM.parts[0]);return}const list=piecesOf.get(x.part);inspect(x.part,list.find(p=>p.userData.best)||list[0]);setApart(true)}
+function openExample(){const x=DOCS.EXAMPLE;if(x.unit){inspect(x.part);setUnit(x.unit);return}if(x.assembly){setAssembly(true,ASM.parts[0]);return}const list=piecesOf.get(x.part);inspect(x.part,list.find(p=>p.userData.best)||list[0]);setApart(true)}
 // @component overview: The Machine pane: drawing, key figures and history.
 function overview(){
  const box=$('inspBody');
- const I=DOCS.IDENTITY;box.innerHTML='<h2 tabindex="-1">'+I.name+' <span class="model-name">'+I.model+'</span></h2><p class="machine-sub">'+I.kind+'<span class="maker">'+I.place+'</span></p><details class="overview-info"><summary>About the machine</summary><p class="machine-intro">'+I.intro+' </p></details><a class="viewport-link" href="#part='+DOCS.EXAMPLE.part+(DOCS.EXAMPLE.assembly?'&asm=1':'')+'&apart=1">'+DOCS.EXAMPLE.button+'</a><svg class="winding" viewBox="'+I.drawing+'" aria-hidden="true"></svg>';
+ const I=DOCS.IDENTITY;box.innerHTML='<h2 tabindex="-1">'+I.name+' <span class="model-name">'+I.model+'</span></h2><p class="machine-sub">'+I.kind+'<span class="maker">'+I.place+'</span></p><details class="overview-info"><summary>About the machine</summary><p class="machine-intro">'+I.intro+' </p></details><a class="viewport-link" href="#part='+DOCS.EXAMPLE.part+(DOCS.EXAMPLE.unit?'&unit='+DOCS.EXAMPLE.unit:(DOCS.EXAMPLE.assembly?'&asm=1':'')+'&apart=1')+'">'+DOCS.EXAMPLE.button+'</a><svg class="winding" viewBox="'+I.drawing+'" aria-hidden="true"></svg>';
  box.querySelector('.machine-intro').append(...DOCS.IDENTITY.tags.map(chip));
  box.querySelector('a.viewport-link').onclick=e=>{e.preventDefault();openExample();collapsePanel()};
  box.querySelector('.winding').innerHTML=machineDrawing;
@@ -1379,7 +1421,7 @@ function overview(){
 function runGuide(box){
  const go={
   home:(x)=>{endInspect();select(null);setMode(x.mode||'cut');setPlasma(x.plasma!==false);homeView()},
-  part:(x)=>inspect(x.part,x.piece?piecesOf.get(x.part).find(p=>p.userData.label===x.piece):null),
+  part:(x)=>{inspect(x.part,x.piece?piecesOf.get(x.part).find(p=>p.userData.label===x.piece):null);if(x.unit)setUnit(x.unit);else if(x.apart)setApart(true)},
   example:()=>openExample(),
   machine:(x)=>MACHINE.run(x,window.__app)}; // a step that only this machine has
  box.replaceChildren(el('h2','','Run guide'),el('p','',DOCS.RUN_LEAD));
@@ -1710,7 +1752,12 @@ function renderRecord() {
   const basisNote=el('p','sourceNote','Drawn from '+(p.basis==='spec'?'published parameters':'public descriptions with schematic dimensions')+'.');
   if(!iso.part&&state.selPiece)head.append(el('span','chip',state.selPiece.userData.label));
   if(!iso.part){const b=el('button','primary','Inspect component');b.onclick=()=>{inspect(id,state.selPiece);collapsePanel()};box.append(b)}
-  if(DOCS.EXAMPLE?.part===id&&!iso.part){
+  if(UNIT?.part===id&&!iso.unit){
+   const b=el('button','primary',UNIT.button);b.id='recUnit';b.onclick=()=>{if(!iso.part)inspect(id,state.selPiece);setUnit(UNIT.home);collapsePanel()};box.append(b);
+   if(iso.part&&UNIT.hint)box.append(el('p','sourceNote',UNIT.hint[iso.focus?1:0]));
+  }
+  if(iso.unit)box.append(el('p','',UNIT.name+' '+iso.unit+' of '+UNIT.count+(UNIT.note?' · '+UNIT.note:'')));
+  if(DOCS.EXAMPLE?.part===id&&!DOCS.EXAMPLE.unit&&!iso.part){
    const b=el('button','primary',DOCS.EXAMPLE.button);b.onclick=()=>{openExample();collapsePanel()};box.append(b);
   }
   if(inAsm(id)&&!iso.asm){
@@ -1745,9 +1792,10 @@ function renderRecord() {
   if (iso.part) {
     box.append(el('h3', '', 'Made of'));
     for (const [sub, count] of subsOf(id)) {
+      if (iso.unit && !UNIT.subs.includes(sub)) continue;
       const b = el('button', 'made'); b.setAttribute('aria-pressed', String(iso.pins.includes(sub)));
       b.append(el('span', '', sub), el('span', 'num', n > 1 ? `${count}/${n}` : ''));
-      b.onclick=()=>keep(sub);
+      b.onclick=()=>{unitFor(sub);keep(sub)};
       b.onmouseenter = b.onfocus = () => { state.hover = { part: id, sub }; refreshLit(); };
       b.onmouseleave = b.onblur = () => { state.hover = null; refreshLit(); };
       box.append(b);
@@ -1773,7 +1821,7 @@ function apartAxis(){
  const m=iso.focus?.children.find(m=>m.userData.ex?.lengthSq()>0);
  return m?m.userData.ex.clone().normalize().applyQuaternion(iso.focus.userData.q):null;
 }
-const turnOffered=()=>{const d=!iso.asm&&apartAxis();return !!d&&Math.abs(d.dot(basis(goal.az,goal.el).dir))>.88};
+const turnOffered=()=>{const d=!iso.asm&&!iso.unit&&apartAxis();return !!d&&Math.abs(d.dot(basis(goal.az,goal.el).dir))>.88};
 // Turn a quarter away from that axis, the shorter way round.
 function turnToSee(){
  const d=apartAxis();if(!d)return;
@@ -1794,11 +1842,11 @@ function renderIsobar(){
  if(!on)return;
  // An assembly (iso.asm) steps through its members; a single part steps through its sub-parts.
  const p=partById.get(iso.part),asm=iso.asm?ASM:null,list=asm?asm.parts:piecesOf.get(iso.part),steps=stepsNow(),N=steps.length;
- const can=!!asm||comesApart(iso.part);
+ const can=!!asm||!iso.unit&&comesApart(iso.part);
  const name=asm?asm.name:iso.focus&&list.length>1?iso.focus.userData.label:p.name+(list.length>1?' ×'+list.length:'');
  $('isoLabel').replaceChildren(el('b','',name),el('small','shape-basis',asm?'Reading '+p.name:p.basis==='spec'?'Based on published parameters':'Illustrative shape'));
  $('isoLabel').title=name;
- $('pieceStep').hidden=list.length<2;
+ $('pieceStep').hidden=!!iso.unit||list.length<2;$('unitNav').hidden=!iso.unit;if(iso.unit)$('unitNum').value=iso.unit;
  $('bAsm').hidden=!inAsm(iso.part);$('bAsm').setAttribute('aria-pressed',!!asm);$('bAsm').textContent=ASM?.button||'Whole assembly';
  $('bAll').textContent=asm?asm.parts.indexOf(iso.part)+1+' / '+list.length:iso.focus?list.indexOf(iso.focus)+1+' / '+list.length:'All '+list.length;
  $('bApart').hidden=!can;$('bApart').setAttribute('aria-pressed',iso.apart);
@@ -1812,11 +1860,11 @@ function renderIsobar(){
  const cap=$('stepCap');cap.hidden=!(iso.apart&&iso.step);
  if(!cap.hidden)cap.replaceChildren(el('b','','Step '+iso.step+' of '+N+': '+steps[iso.step-1].say),' ',...chips(asm?asm.tag:DOCS.ORDER[iso.part].tag));
  const to=group=>compact?'isoMore':group;
- put(to('gPiece'),['bBack','isoLabel','pieceStep']);
+ put(to('gPiece'),['bBack','isoLabel','pieceStep','unitNav']);
  put(to('gApart'),['bAsm','bApart','apartWrap','stepStep','bTurn']);
  put(to('gShow'),['bGhost','bSheets']);put(to('gShare'),['bLink']);put(to('gLeave'),['bDone']);
  if(compact){
-  bar.prepend($('isoLabel'),$(iso.apart&&N?'stepStep':'pieceStep'));
+  bar.prepend($('isoLabel'),$(iso.unit?'unitNav':iso.apart&&N?'stepStep':'pieceStep'));
   $('isoMore').after($('bDone'));
  }
  $('gApart').parentElement.hidden=!can&&!inAsm(iso.part);
@@ -1879,6 +1927,7 @@ function linkOf() {
   if(HAS_PLASMA&&!state.plasma)kv.push(['plasma','0']);
   kv.push(['cut',state.cut?'1':'0']);
   if(iso.asm)kv.push(['asm','1']);
+  if(iso.unit)kv.push(['unit',iso.unit]);
   if(iso.part&&!iso.context)kv.push(['ghost','0']);
   if(iso.apart&&iso.apartSpread!==1)kv.push(['gap',iso.apartSpread.toFixed(1)]);
   if (state.explode) kv.push(['explode', state.spread.toFixed(1)]);
@@ -1914,6 +1963,7 @@ function applyLink(hash) {
     if((q.get('asm')==='1'&&inAsm(part))!==iso.asm)setAssembly(!iso.asm,part);
     if ((q.get('apart') === '1') !== iso.apart) setApart(q.get('apart') === '1');
     if(iso.apart){setSpread(+q.get('gap')||1);setStep(+q.get('step')||null)}
+    const unit=part===UNIT?.part?+q.get('unit')||0:0;if(unit||iso.unit)setUnit(unit);
     hud.zoom=iso.pins.find((x)=>slug(x)===q.get('show'))||null;
     refreshLit(); renderRecord(); frameIsolated();
   } else {
@@ -2011,28 +2061,34 @@ function releasePointer(e) {
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,releasePointer);
 canvas.addEventListener('pointerleave', () => { hoverAt = null; setHover(null); });
-canvas.addEventListener('dblclick', (e) => { const h = pickAt(...Object.values(local(e))); if (h && !iso.part) inspect(h.mesh.userData.part, null);else if(h&&h.mesh.userData.part===iso.part)showMe(h.mesh.userData.sub);else if(!h)$('bHome').click(); });
+canvas.addEventListener('dblclick', (e) => { const h = pickAt(...Object.values(local(e))); if (h && !iso.part) inspect(h.mesh.userData.part, null);else if(h&&h.mesh.userData.part===iso.part&&!openingUnit())showMe(h.mesh.userData.sub);else if(!h)$('bHome').click(); });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y); }, { passive: false });
+// pointAt: 'piece' lights the one piece under the pointer and rings the pointer; otherwise the whole part lights up.
+const ring = PIECE ? el('div') : null;
+if (ring) { ring.id = 'pickRing'; ring.hidden = true; ring.setAttribute('aria-hidden', 'true'); $('tip').before(ring); }
 let previewTimer;function setHover(hit) {
   const tip = $('tip');
-  const next = hit ? { part: hit.mesh.userData.part, sub: hit.mesh.userData.sub } : null;
+  const next = hit ? { part: hit.mesh.userData.part, sub: hit.mesh.userData.sub, ...(PIECE ? { piece: hit.mesh.userData.piece.userData.label } : {}) } : null;
   if (JSON.stringify(next) !== JSON.stringify(state.hover)) { state.hover = next; refreshLit(); }
-  tip.hidden = !hit;
+  tip.hidden = !hit; tip.classList.toggle('on', !!hit);
+  if (ring) { ring.hidden = !hit; canvas.style.cursor = hit ? 'pointer' : ''; if (hit && hoverAt) { ring.style.left = `${hoverAt.x}px`; ring.style.top = `${hoverAt.y}px`; } }
   clearTimeout(previewTimer);
   const area=$('preview');
   if(area){area.replaceChildren();ov.dirty=true;if(next&&next.part===iso.part&&!narrow()&&!iso.pins.includes(next.sub))previewTimer=setTimeout(()=>{
    if(!area.isConnected||!iso.part||drag)return;
    area.append(sheetCard(next.sub,true));ov.dirty=true;
   },240)}
-  if (hit && hoverAt) { tip.textContent = nameOf(hit); tip.style.left = `${hoverAt.x + 14}px`; tip.style.left=Math.min(hoverAt.x+14,W-tip.offsetWidth-5)+'px';tip.style.top = Math.min(hoverAt.y+14,H-tip.offsetHeight-5)+'px'; }
+  if (hit && hoverAt) { tip.textContent = nameOf(hit); const { x, y } = hoverAt, w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(4, x + 14 + w > W - 4 ? x - w - 14 : x + 14) + 'px'; tip.style.top = Math.max(4, y + 14 + h > H - 4 ? y - h - 14 : y + 14) + 'px'; }
 }
 function clickAt(p) {
   const hit = pickAt(p.x, p.y);
   if (!hit) return; // a miss changes nothing
   const m = hit.mesh, part = m.userData.part, pc = m.userData.piece;
   if (!iso.part) { select(part, pc); return; }
+  if (openingUnit()) return;
   if (part !== iso.part) { if (iso.asm && inAsm(part)) readMember(part); return; }
   if (!iso.focus && piecesOf.get(part).length > 1) setFocus(pc); // with every piece shown, a click picks a piece
+  else if (unitAt(hit)) setUnit(unitAt(hit));
   else keep(m.userData.sub);
 }
 const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range';
@@ -2442,7 +2498,7 @@ window.__app = {
   linkOf, applyLink, boxOfPart, insets, toVerify, shipped: SHIPPED, sheetKey, phone: () => phone.matches,
   // Where a part (or one piece) is on the page, as client px: [x, y] of its box's centre, for clicks in scenarios.
   screenPointOf: (part, i = 0) => toClient((iso.part ? boxOfPiece(piecesOf.get(part)[i]) : piecesOf.get(part)[i].userData.restBox).getCenter(new V3())),
-  screenRectOf:projectedRect, openExample, setAssembly, readMember, setMode, setPlasma, renderInfo: () => ({ calls: lastCalls, triangles: lastTris }),
+  screenRectOf:projectedRect, openExample, setAssembly, setUnit, unit: UNIT, readMember, setMode, setPlasma, renderInfo: () => ({ calls: lastCalls, triangles: lastTris }),
   // What is drawn under a point of the page: its part, sub-part and piece.
   pickAt: (x, y) => { const r = canvas.getBoundingClientRect(), h = pickAt(x - r.left, y - r.top, true); return h ? { part: h.mesh.userData.part, sub: h.mesh.userData.sub, piece: h.mesh.userData.piece.userData.label, inst: h.inst } : null; },
 };

@@ -27,4 +27,17 @@ const extra = tryBuild(), at2 = readFileSync(join(to, 'dist/index.html'), 'utf8'
 writeFileSync(join(to, 'package.json'), pkg); sh(`node -e "require('fs').rmSync('extra.js')"`, to);
 ok(checkContract(to, { schema: 2, offline: 'x.html' }, join(HERE, 'site')).some((b) => /this frame needs/.test(b)), 'another contract schema is refused');
 if (!quick) { const r = spawnSync('npm', ['run', 'check'], { cwd: to, shell: true, encoding: 'utf8' }); console.log(r.stdout.split('\n').filter((l) => /PASS|FAIL/.test(l)).join('\n')); ok(!r.status, 'every check passes in a new machine'); }
+// The optional parts of the contract: give the divertor of the example a unit view and run the shared checks again.
+if (!quick) {
+  const edit = (f, a, b) => { const s = readFileSync(join(to, f), 'utf8').replace(/\r\n/g, '\n'); if (!s.includes(a)) throw new Error(`${f} no longer holds: ${a}`); writeFileSync(join(to, f), s.replace(a, () => b)); };
+  edit('machine.js', "'tungsten', 'Tiles', { ex: [0, 0, 26] });", `'tungsten', 'Tiles', { ex: [0, 0, 26] });
+      const row = arc([[72, z + 4], [114, z + 4], [114, z + 6], [72, z + 6]], -1.5, 3);
+      inst(pc, row, 'tungsten', [-9, -3, 3, 9].map((a) => K.spin(a)), 'Tiles', { ex: [0, 0, 26], mode: 'array' });
+      add(pc, row, 'copper', 'Tiles', { mode: 'unit' });`);
+  edit('machine.js', 'return K.done({ tube: [0, -80, 0], solenoid: [0, 0, 0], rod: [0, 80, 0] });', `return { ...K.done({ tube: [0, -80, 0], solenoid: [0, 0, 0], rod: [0, 80, 0] }),
+      unit: { part: 'divertor', count: 4, home: 2, name: 'Row', back: 'Sector', button: 'Inside a row', subs: ['Tiles'], angleOf: (n) => 6 * n - 9 } };`);
+  edit('config.js', "say: 'Inspect divertor',", "say: 'Inspect divertor', pointAt: 'piece',");
+  const r = spawnSync('npm', ['run', 'check', '--', 'data', 'parity', 'smoke'], { cwd: to, shell: true, encoding: 'utf8' }); console.log(r.stdout.split('\n').filter((l) => /PASS|FAIL/.test(l)).join('\n'));
+  ok(!r.status && /PASS unit: the arrow goes to the next unit|the arrow goes to the next unit/.test(readFileSync(join(to, 'out/smoke.txt'), 'utf8')), 'every check passes with a unit view and piece highlighting');
+}
 console.log(failed ? `${failed} failed; folder kept: ${at}` : `Frame ${VERSION} passes`); process.exit(failed ? 1 : 0);

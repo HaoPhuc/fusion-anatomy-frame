@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, SITE, VERSION, walk } from '../lib/assemble.mjs';
-import { CONFIG, DATA, FILES, HOOKS, MANIFEST, SCHEMA } from '../lib/contract.mjs';
+import { CONFIG, DATA, FILES, GEOMETRY, HOOKS, MANIFEST, SCHEMA, UNIT } from '../lib/contract.mjs';
 
 const text = (f) => readFileSync(join(HERE, f), 'utf8').replace(/\r\n/g, '\n'), uniq = (l) => [...new Set(l)].sort(), all = (s, re) => uniq([...s.matchAll(re)].map((m) => m[1]));
 const frame = text('site/frame/frame.js'), api = frame.slice(frame.indexOf('window.__app = {'), frame.indexOf('\n};', frame.indexOf('window.__app = {')));
@@ -32,6 +32,7 @@ for (const file of ['frame.js', 'solids.js', 'plasma.js', 'data-kit.js'].map((f)
 const twice = components.filter((c, i) => components.findIndex((d) => d.name === c.name) !== i); if (twice.length) bad.push(`Used twice: ${twice.map((c) => c.name)}`);
 for (const f of all(frame, /MACHINE\.(\w+)/g)) if (!CONFIG[f] && !HOOKS[f]) bad.push(`frame.js reads MACHINE.${f}, which lib/contract.mjs does not list`);
 for (const f of all(frame, /DOCS\.([A-Z_]+)/g)) if (!DATA[f]) bad.push(`frame.js reads DOCS.${f}, which lib/contract.mjs does not list`);
+for (const f of all(frame, /\bUNIT\??\.(\w+)/g)) if (!UNIT[f]) bad.push(`frame.js reads unit.${f}, which lib/contract.mjs does not list`);
 for (const f of [...Object.keys(CONFIG), ...Object.keys(HOOKS)]) if (!new RegExp(`MACHINE\\.${f}\\b`).test(frame)) bad.push(`lib/contract.mjs lists ${f}, which frame.js never reads`);
 if (bad.length) { for (const b of bad) console.log(`FAIL ${b}`); process.exit(1); }
 
@@ -75,6 +76,19 @@ ${table(HOOKS)}
 
 \`setup\` and \`run\` receive \`window.__app\`. A machine may call these: ${code(all(api, /\b(select|inspect|endInspect|setFocus|setExplode|setSpread|setApart|setStep|showPane|openInstall|closeInstall|addTool|setMode|setPlasma|homeView|setView|redraw|relink|toast|plasmaUniforms|state|iso)\b/g))}.
 Everything else on it serves the checks and can change in a minor release.
+
+## What \`MachineGeometry.build\` returns in machine.js
+
+${table(GEOMETRY)}
+
+### The unit view
+
+A part can hold many equal units, such as the plasma-facing units of a divertor. Give each piece two drawings: the rows, with \`mode: 'array'\` and
+\`userData.perUnit\` when one unit takes several instances, and one opened unit with \`mode: 'unit'\`. \`unit\` then holds:
+
+${table(UNIT)}
+
+A step of \`RUN\` with \`go: 'part'\` can set \`unit: n\` or \`apart: true\`. \`EXAMPLE.unit\` opens a unit as the worked example.
 
 ## \`window.MACHINE_DOCS\` in data.js
 

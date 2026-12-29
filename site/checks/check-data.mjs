@@ -360,6 +360,7 @@ section('citations', () => {
       if (n) cited.set(s.id, cited.get(s.id) + n);
     }
   }
+  for (const id of JSON.stringify([DOCS.LAWSON, DOCS.RUN, DOCS.HISTORY, DOCS.RUN_NOTES, DOCS.IDENTITY?.tags]).match(/\bS\d+\b/g) || []) if (cited.has(id)) cited.set(id, cited.get(id) + 1); // as the page counts them
   for (const s of SOURCES) if (cited.get(s.id) === 0 && !s.background) failOrWarn(!LEGACY, `${s.id} is cited by nothing: cite it, or mark it background: true`);
 });
 

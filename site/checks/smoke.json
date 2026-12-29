@@ -252,6 +252,9 @@
      "shot": "vessel-hidden"
     }
    ]
-  }
- ]
+  },
+    {"name": "unit", "w": 1366, "h": 768, "reduced": true, "steps": [{"jsFile": ["common.js", "unit.js"]}, {"shot": "unit"}]},
+    {"name": "unit-phone", "w": 390, "h": 844, "dpr": 2, "mobile": true, "reduced": true, "steps": [{"jsFile": ["common.js", "unit.js"]}, {"shot": "unit-phone"}]},
+    {"name": "hover", "w": 1379, "h": 801, "reduced": true, "steps": [{"jsFile": ["common.js", "hover.js"]}, {"move": "window.hoverPoints[0]"}, {"wait": 400}, {"js": "return checkHover(0)"}, {"shot": "hover"}, {"move": "window.hoverPoints[1]"}, {"wait": 400}, {"js": "return checkHover(1)"}]}
+  ]
 }

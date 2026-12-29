@@ -271,3 +271,10 @@ dialog header{display:flex;align-items:center;justify-content:space-between;font
  #toolbar #rowExplore #spreadWrap:not([hidden]){flex:1 0 100%;height:auto;min-height:62px;margin:4px 0 0;padding:4px 6px 0;border-left:0}
  #toolbar #rowExplore #spreadWrap input{width:100%}
 }
+/* The unit view and, with pointAt: 'piece', the ring at the pointer. */
+#toolbar #rowPart #unitNav,#isobar #unitNav{display:inline-flex;align-items:center;gap:6px}
+#unitNav label{display:inline-flex;align-items:center;gap:5px;font:500 13px var(--sans);color:var(--ink);white-space:nowrap}
+#unitNav #unitNum{background:var(--field-bg,#1b222c);color:var(--ink);border:1px solid var(--edge);border-radius:7px;padding:5px 6px;font:500 13px var(--sans)}
+#pickRing{position:absolute;z-index:6;pointer-events:none;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #060e1eaa,inset 0 0 0 1px #060e1eaa,0 0 8px var(--hi-text)}
+/* The label beside the pointer. */
+#card #tip{transform:none;zoom:1;max-width:calc(100% - 12px);white-space:normal;width:max-content;line-height:1.35;box-shadow:0 3px 14px #0004}

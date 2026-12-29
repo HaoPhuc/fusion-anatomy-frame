@@ -1,5 +1,5 @@
 {
- "frame": "2.0.0",
+ "frame": "2.1.0",
  "components": [
   {
    "name": "evidence-tags",
@@ -145,6 +145,7 @@
     "site/checks/common.js",
     "site/checks/gate/common.js",
     "site/checks/gate/contrast.js",
+    "site/checks/hover.js",
     "site/checks/layout.js",
     "site/checks/phone.js",
     "site/checks/plasma.js",
@@ -234,7 +235,9 @@
     "comesApart",
     "subsOf"
    ],
-   "config": [],
+   "config": [
+    "pointAt"
+   ],
    "hooks": [],
    "data": [
     "PARTS"
@@ -242,7 +245,7 @@
    "elements": [],
    "css": [],
    "tests": [],
-   "example": "template/data.js",
+   "example": "template/config.js",
    "since": "2.0.0",
    "deprecated": null
   },
@@ -289,7 +292,7 @@
    "purpose": "Turn, pan, zoom, named views and framing clear of bars and the axis marker.",
    "file": "site/frame/frame.js",
    "line": 665,
-   "end": 814,
+   "end": 816,
    "exports": [
     "homeView",
     "insets",
@@ -387,8 +390,8 @@
    "name": "explode-and-apart",
    "purpose": "Positions for Explode, inspection and the steps of Take apart.",
    "file": "site/frame/frame.js",
-   "line": 815,
-   "end": 853,
+   "line": 817,
+   "end": 855,
    "exports": [
     "boxOfPart",
     "boxOfPiece"
@@ -423,8 +426,8 @@
    "name": "visibility",
    "purpose": "Hides, ghosts and highlights pieces.",
    "file": "site/frame/frame.js",
-   "line": 854,
-   "end": 882,
+   "line": 856,
+   "end": 884,
    "exports": [],
    "functions": [
     "refreshLit",
@@ -444,8 +447,8 @@
    "name": "picking",
    "purpose": "Finds the part under the pointer, forgiving a near miss.",
    "file": "site/frame/frame.js",
-   "line": 883,
-   "end": 917,
+   "line": 885,
+   "end": 920,
    "exports": [
     "pickAt"
    ],
@@ -460,6 +463,7 @@
    "elements": [],
    "css": [],
    "tests": [
+    "site/checks/hover.js",
     "site/checks/parity-phone.js",
     "site/checks/smoke.js"
    ],
@@ -471,8 +475,8 @@
    "name": "select-and-inspect",
    "purpose": "Select, explode, inspect, step through pieces, take apart and assembly view.",
    "file": "site/frame/frame.js",
-   "line": 918,
-   "end": 1059,
+   "line": 921,
+   "end": 1065,
    "exports": [
     "endInspect",
     "inspect",
@@ -540,6 +544,7 @@
     "site/checks/parity.js",
     "site/checks/plasma.js",
     "site/checks/smoke.js",
+    "site/checks/unit.js",
     "site/checks/vessel.js",
     "site/checks/workspace.js"
    ],
@@ -551,8 +556,8 @@
    "name": "sheets",
    "purpose": "Component sheets: keep, compare, zoom, tidy and the phone drawer.",
    "file": "site/frame/frame.js",
-   "line": 1060,
-   "end": 1184,
+   "line": 1066,
+   "end": 1192,
    "exports": [
     "back",
     "keep",
@@ -643,18 +648,56 @@
     "site/checks/parity-phone.js",
     "site/checks/parity.js",
     "site/checks/phone.js",
-    "site/checks/smoke.js"
+    "site/checks/smoke.js",
+    "site/checks/unit.js"
    ],
    "example": "",
    "since": "2.0.0",
    "deprecated": null
   },
   {
+   "name": "unit-view",
+   "purpose": "One of many equal units on a part, cut open: pick it, step through them, share it.",
+   "file": "site/frame/frame.js",
+   "line": 1193,
+   "end": 1225,
+   "exports": [
+    "setUnit"
+   ],
+   "functions": [
+    "leaveUnit",
+    "openBounds",
+    "setUnit",
+    "unitFor"
+   ],
+   "config": [],
+   "hooks": [],
+   "data": [],
+   "elements": [
+    "unitBack",
+    "unitName",
+    "unitNum"
+   ],
+   "css": [
+    "--edge",
+    "--field-bg",
+    "--ink",
+    "--sans",
+    "--tool-bg"
+   ],
+   "tests": [
+    "site/checks/unit.js"
+   ],
+   "example": "",
+   "since": "2.1.0",
+   "deprecated": null
+  },
+  {
    "name": "themes",
    "purpose": "The four themes: Colour, Greyscale, Blueprint and Hologram.",
    "file": "site/frame/frame.js",
-   "line": 1185,
-   "end": 1226,
+   "line": 1226,
+   "end": 1267,
    "exports": [
     "setTheme"
    ],
@@ -694,8 +737,8 @@
    "name": "thumbnails",
    "purpose": "Pictures of each part for the list and the sheets.",
    "file": "site/frame/frame.js",
-   "line": 1227,
-   "end": 1283,
+   "line": 1268,
+   "end": 1325,
    "exports": [],
    "functions": [
     "makeThumbnails",
@@ -717,8 +760,8 @@
    "name": "vessel-button",
    "purpose": "Hides or shows the enclosing vessel (H).",
    "file": "site/frame/frame.js",
-   "line": 1284,
-   "end": 1318,
+   "line": 1326,
+   "end": 1360,
    "exports": [],
    "functions": [
     "resolveVessel",
@@ -746,8 +789,8 @@
    "name": "parts-list",
    "purpose": "The searchable component list with groups and eye buttons.",
    "file": "site/frame/frame.js",
-   "line": 1319,
-   "end": 1368,
+   "line": 1361,
+   "end": 1410,
    "exports": [
     "openExample"
    ],
@@ -800,6 +843,7 @@
     "site/checks/common.js",
     "site/checks/phone.js",
     "site/checks/smoke.js",
+    "site/checks/unit.js",
     "site/checks/vessel.js",
     "site/checks/workspace.js"
    ],
@@ -811,8 +855,8 @@
    "name": "overview",
    "purpose": "The Machine pane: drawing, key figures and history.",
    "file": "site/frame/frame.js",
-   "line": 1369,
-   "end": 1376,
+   "line": 1411,
+   "end": 1418,
    "exports": [],
    "functions": [
     "overview"
@@ -861,8 +905,8 @@
    "name": "run-guide",
    "purpose": "The Run pane: how the machine works, step by step.",
    "file": "site/frame/frame.js",
-   "line": 1377,
-   "end": 1396,
+   "line": 1419,
+   "end": 1438,
    "exports": [],
    "functions": [
     "refLinks",
@@ -890,8 +934,8 @@
    "name": "lawson-chart",
    "purpose": "The Lawson chart with the ignition line, this machine and reference points.",
    "file": "site/frame/frame.js",
-   "line": 1397,
-   "end": 1428,
+   "line": 1439,
+   "end": 1470,
    "exports": [],
    "functions": [
     "lawsonPane"
@@ -912,8 +956,8 @@
    "name": "panes",
    "purpose": "Switches between the Machine, Part, Run and Chart panes.",
    "file": "site/frame/frame.js",
-   "line": 1429,
-   "end": 1458,
+   "line": 1471,
+   "end": 1500,
    "exports": [
     "preset",
     "showPane"
@@ -992,8 +1036,8 @@
    "name": "workspace-shell",
    "purpose": "Dialogs, the study reference download, panel folding and the top bar.",
    "file": "site/frame/frame.js",
-   "line": 1459,
-   "end": 1554,
+   "line": 1501,
+   "end": 1596,
    "exports": [],
    "functions": [
     "initWorkspace",
@@ -1116,8 +1160,8 @@
    "name": "voice-and-hand",
    "purpose": "Voice commands and hand control; both call the same actions as the buttons.",
    "file": "site/frame/frame.js",
-   "line": 1555,
-   "end": 1633,
+   "line": 1597,
+   "end": 1675,
    "exports": [],
    "functions": [
     "setupInput"
@@ -1162,8 +1206,8 @@
    "name": "part-record",
    "purpose": "The Part pane: values with tags, pieces, joins and sheets.",
    "file": "site/frame/frame.js",
-   "line": 1634,
-   "end": 1785,
+   "line": 1676,
+   "end": 1833,
    "exports": [],
    "functions": [
     "apartAxis",
@@ -1224,8 +1268,8 @@
    "name": "part-toolbar",
    "purpose": "The toolbar while one part is inspected.",
    "file": "site/frame/frame.js",
-   "line": 1786,
-   "end": 1826,
+   "line": 1834,
+   "end": 1874,
    "exports": [],
    "functions": [
     "renderIsobar"
@@ -1257,7 +1301,9 @@
     "stepCap",
     "stepStep",
     "toRecord",
-    "toolbar"
+    "toolbar",
+    "unitNav",
+    "unitNum"
    ],
    "css": [
     "--accent",
@@ -1267,6 +1313,7 @@
     "--compact-top",
     "--dock-y",
     "--edge",
+    "--field-bg",
     "--hi",
     "--hi-line",
     "--hi-text",
@@ -1304,6 +1351,7 @@
     "site/checks/parity-phone.js",
     "site/checks/parity.js",
     "site/checks/smoke.js",
+    "site/checks/unit.js",
     "site/checks/workspace.js"
    ],
    "example": "template/data.js",
@@ -1314,8 +1362,8 @@
    "name": "leader-line",
    "purpose": "The line from a sheet to the piece it describes.",
    "file": "site/frame/frame.js",
-   "line": 1827,
-   "end": 1863,
+   "line": 1875,
+   "end": 1911,
    "exports": [],
    "functions": [
     "describeView",
@@ -1368,8 +1416,8 @@
    "name": "links",
    "purpose": "Keeps the view in the address, so it can be shared and Back works.",
    "file": "site/frame/frame.js",
-   "line": 1864,
-   "end": 1932,
+   "line": 1912,
+   "end": 1982,
    "exports": [
     "applyLink",
     "linkOf",
@@ -1410,6 +1458,7 @@
     "site/checks/parity.js",
     "site/checks/phone.js",
     "site/checks/smoke.js",
+    "site/checks/unit.js",
     "site/checks/vessel.js",
     "site/checks/workspace.js"
    ],
@@ -1421,8 +1470,8 @@
    "name": "input",
    "purpose": "Pointer, touch, wheel and keyboard shortcuts.",
    "file": "site/frame/frame.js",
-   "line": 1933,
-   "end": 2096,
+   "line": 1983,
+   "end": 2152,
    "exports": [],
    "functions": [
     "clickAt",
@@ -1496,6 +1545,7 @@
    ],
    "tests": [
     "site/checks/gate/common.js",
+    "site/checks/hover.js",
     "site/checks/parity-phone.js",
     "site/checks/parity.js",
     "site/checks/plasma.js",
@@ -1510,8 +1560,8 @@
    "name": "draw-loop",
    "purpose": "Sizes the page and draws only when something changed.",
    "file": "site/frame/frame.js",
-   "line": 2097,
-   "end": 2209,
+   "line": 2153,
+   "end": 2265,
    "exports": [],
    "functions": [
     "draw",
@@ -1535,8 +1585,8 @@
    "name": "install",
    "purpose": "The Install view: joints, kits, print and CSV.",
    "file": "site/frame/frame.js",
-   "line": 2210,
-   "end": 2418,
+   "line": 2266,
+   "end": 2474,
    "exports": [
     "buildPack",
     "closeInstall",
@@ -1622,8 +1672,8 @@
    "name": "start",
    "purpose": "Opens the page in its first view.",
    "file": "site/frame/frame.js",
-   "line": 2419,
-   "end": 2427,
+   "line": 2475,
+   "end": 2483,
    "exports": [],
    "functions": [],
    "config": [],
@@ -1640,8 +1690,8 @@
    "name": "test-api",
    "purpose": "window.__app: what the checks and a machine's own mode may call.",
    "file": "site/frame/frame.js",
-   "line": 2428,
-   "end": 2456,
+   "line": 2484,
+   "end": 2512,
    "exports": [
     "addTool",
     "toClient"
