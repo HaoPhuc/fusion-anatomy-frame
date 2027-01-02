@@ -10,9 +10,10 @@ if (A.toVerify) {
   ok(!document.getElementById('banner').hidden && document.getElementById('banner').textContent.includes(String(A.toVerify)), `the banner counts the ${A.toVerify} values to verify`);
 } else ok(document.getElementById('banner').hidden, 'no values to verify, and no banner');
 
-// Home. The whole machine is inside the view.
+// Home. The whole machine is inside the view, except what the machine leaves out of its cutaway on purpose.
 await settle();
-const all = D.PARTS.map((p) => A.screenRectOf(p.id)).reduce((a, r) => ({ left: Math.min(a.left, r.left), right: Math.max(a.right, r.right), top: Math.min(a.top, r.top), bottom: Math.max(a.bottom, r.bottom) }));
+const away = A.state.cut && window.MACHINE.home.cutWithout || [];
+const all = D.PARTS.filter((p) => !away.includes(p.id)).map((p) => A.screenRectOf(p.id)).reduce((a, r) => ({ left: Math.min(a.left, r.left), right: Math.max(a.right, r.right), top: Math.min(a.top, r.top), bottom: Math.max(a.bottom, r.bottom) }));
 ok(inside(all, freeRect()), `home frames the whole machine ${fmt(all)} in ${fmt(freeRect())}`);
 
 A.setMode('cut');await settle();

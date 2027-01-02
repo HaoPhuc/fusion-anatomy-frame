@@ -103,6 +103,7 @@ dialog header{display:flex;align-items:center;justify-content:space-between;font
 #inspPanel .part-no{line-height:1.35}
 #card #toolbar #plasmaSwitch{cursor:pointer}
 #dialog button:disabled{opacity:.55;cursor:default}
+#card #bOuterVessel:disabled{opacity:.6;cursor:default}
 
 /* 4-theme MinimaK workbench parity */
 #themeWrap{display:none!important}
@@ -230,6 +231,8 @@ dialog header{display:flex;align-items:center;justify-content:space-between;font
 #inspBody .lawson .curve{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:5 4;opacity:.75}
 #inspBody .lawson .pt{fill:var(--card,#141922);stroke:var(--muted);stroke-width:1.6}
 #inspBody .lawson .pt.own{fill:var(--hi);stroke:var(--ink);stroke-width:1.4}
+#inspBody .lawson .pt.projected{fill:var(--card,#141922);stroke-dasharray:2.4 1.8;stroke-width:2}
+#inspBody .lawson .pt.own.projected{stroke:var(--hi)}
 #inspBody .lawson text{fill:var(--muted)}
 #inspBody .lawson text.own{fill:var(--ink);font-weight:650}
 #inspBody .axis-note{margin:0 0 2px;color:var(--muted);font-size:12px}

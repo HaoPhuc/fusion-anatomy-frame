@@ -49,10 +49,16 @@ click('instKit');await settle();const kit=A.linkOf();A.closeInstall();await sett
 ok(A.install.open&&kit.startsWith('#install='),'a link reopens Install');
 by('tsExplore').click();await settle();ok(!A.install.open&&by('install').hidden,'Study returns to the model');
 // The run guide: every step moves the view to what it talks about.
+// The example takes something apart, or opens its own address: then the page must show everything that address asks for.
+const atExample=()=>{const l=A.docs.EXAMPLE.link;if(!l)return A.iso.apart;const now=new URLSearchParams(A.linkOf().slice(1));return [...new URLSearchParams(l.replace(/^#/,''))].every(([k,v])=>k==='view'||k==='theme'||(now.has(k)?now.get(k)===v||+now.get(k)===+(v||1):['plasma','ghost','gap'].includes(k)&&+v===1))};
 for(let i=0;i<A.docs.RUN.length;i++){
  const x=A.docs.RUN[i];A.endInspect();click('tMachine');click('tRun');by('inspBody').querySelectorAll('button.primary')[i].click();await settle();
- ok(x.go==='part'?A.iso.part===x.part:x.go==='example'?A.iso.apart:x.go==='home'?!A.iso.part:true,'run guide step '+(i+1)+': '+x.title);
+ ok(x.go==='part'?A.iso.part===x.part:x.go==='example'?atExample():x.go==='home'?!A.iso.part:true,'run guide step '+(i+1)+': '+x.title);
 }
+// A part record offers every action once.
+const twice=[];A.endInspect();
+for(const p of A.docs.PARTS){A.select(p.id);const names=[...by('record').querySelectorAll('button')].map(b=>b.textContent.trim()).filter(Boolean);if(new Set(names).size<names.length)twice.push(p.id)}
+ok(!twice.length,'no part record shows a button twice'+(twice.length?': '+twice.join(', '):''));A.select(null);await settle();
 // The assembly mode, where this machine has one.
 const G=A.docs.ASSEMBLY;
 if(G){
@@ -60,6 +66,8 @@ if(G){
  ok(A.iso.asm&&A.iso.apart&&G.parts.includes(A.iso.part),G.name+' comes apart as a whole');
  const first=A.iso.part;click('bNext');await settle();ok(A.iso.asm&&A.iso.part!==first,'the arrows read the next member');
  const url=A.linkOf();click('bAsm');await settle();ok(!A.iso.asm,'the button returns to one part');
- A.endInspect();A.applyLink(url);await settle();ok(A.iso.asm&&A.linkOf()===url,'a link restores the assembly');A.endInspect();await settle();
+ A.endInspect();A.applyLink(url);await settle();ok(A.iso.asm&&A.linkOf()===url,'a link restores the assembly');
+ const other=G.parts.find(p=>p!==A.iso.part);A.applyLink('#part='+A.iso.part+'&asm=1&apart=1&hide='+other);await settle();
+ ok(A.piecesOf.get(other).some(p=>p.children.some(m=>m.isMesh&&m.visible)),'a member hidden before still shows in the assembly');A.applyLink('#cut=0');await settle();
 }
 return out;

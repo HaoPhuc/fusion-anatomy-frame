@@ -48,7 +48,7 @@ async function check() {
     ...readdirSync(join(root, 'checks')).filter((f) => f.endsWith('.json')).map((f) => suite(f.slice(0, -5))), // suites of this machine's own
   ];
   if (release || only.includes('gate')) {
-    const made = spawnSync(process.execPath, ['checks/gate/matrix.mjs', '--states', 'checks/states.json'], { cwd: work, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const made = spawnSync(process.execPath, ['checks/gate/matrix.mjs', '--states', 'checks/states.json', ...(m.numberedNames ? ['--numbered-ok'] : [])], { cwd: work, encoding: 'utf8', maxBuffer: 1 << 28 });
     if (made.status) stop(made.stderr); mkdirSync(join(work, 'out'), { recursive: true }); writeFileSync(join(work, 'out/gate.json'), made.stdout);
     jobs.push(['gate', ['checks/check.mjs', '.', 'out/gate.json', join(out, 'gate')]]);
   }

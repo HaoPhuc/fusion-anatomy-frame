@@ -1,6 +1,6 @@
 {
   "name": "@haophuc/fusion-anatomy-frame",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "The shared viewer, checks and build of every Fusion Anatomy machine. A machine brings its data, geometry and config.",
   "license": "MIT",
   "type": "module",

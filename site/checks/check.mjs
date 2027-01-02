@@ -261,7 +261,8 @@ finally {
   if (!removed) {
     // Still locked: hand the folder to a small detached process that keeps trying for two minutes after this exits.
     const sweep = 'const fs=require("fs");const p=process.argv[1];let n=0;const t=setInterval(()=>{try{fs.rmSync(p,{recursive:true,force:true})}catch{}if(!fs.existsSync(p)||++n>120)clearInterval(t)},1000);';
-    spawn(process.execPath, ['-e', sweep, profile], { detached: true, stdio: 'ignore' }).unref();
+    // It runs beside the profile: Windows cannot remove a folder that a process runs in, and the next build clears this one.
+    spawn(process.execPath, ['-e', sweep, profile], { detached: true, stdio: 'ignore', cwd: path.dirname(profile) }).unref();
     console.log(`(the browser profile was still locked (${why}); a background sweep removes ${profile} within two minutes)`);
   }
   process.exit(tally.FAIL ? 1 : 0);

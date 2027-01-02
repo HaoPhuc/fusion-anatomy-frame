@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.2.0 (2 January 2027)
+
+New, and optional for a machine:
+
+- `overview` in `config.js` adds what only this machine shows to the Machine pane, such as the size comparison of SPARC.
+- `window.__app` offers `el`, `openDialog`, `specTable`, `withTerms` and `refLinks` to the machine's own code.
+- `window.__app.setSolid(mesh, on)` keeps a colour readable in Hologram, such as the direction of a coil current. It acts on every mesh with the same tone.
+- `EXAMPLE.link` opens an address of the page instead of taking one part apart.
+- `projected: true` on a Lawson point draws it hollow.
+- `IDENTITY.fullName` in `data.js` names the machine where its model does not stand beside the name, such as the downloaded reference.
+- `home.cutWithout` in `config.js` names parts beside the machine that the framing of the cutaway leaves out, so that the machine fills the view.
+- `numberedNames` under `fusionFrame` in `package.json` says why a machine numbers its pieces, such as the official octants of JET or the sectors counted in the SPARC drawing. The gate then accepts them.
+
+Changed:
+
+- The run guide explains words of the glossary, as the part records do.
+- When a machine leaves its vessel out of a view with `visible`, the vessel button is switched off there and says why.
+- The checks accept a machine whose first part with steps in `ORDER` has a single piece.
+- New shared checks: no part record shows a button twice, the vessel button agrees with the exploded view, and an assembly shows members that were hidden before.
+- The help text names the key of the Plasma switch (P).
+
+Fixed:
+
+- A member of the assembly that was hidden in the parts list stayed missing when the assembly was taken apart.
+- Pointing at a mesh that shares its ink id with a hidden mesh, such as one of two plasma shapes, named the hidden one.
+- A link that explodes the machine, followed from an inspected part, kept the zoom of the assembled view.
+- The record of a part in the assembly showed the same button twice when the worked example takes that assembly apart.
+- On Windows a build right after a check could stop with EPERM, because a clean-up helper of the check still ran in the folder.
+
 ## 2.1.0 (29 December 2026)
 
 New, and optional for a machine:

@@ -1,7 +1,7 @@
 <!-- Written by scripts/registry.mjs. Change the source, then run npm run registry. -->
 # The contract between the frame and a machine
 
-Contract schema 1, frame 2.1.0. Every build checks a machine against it and stops on a mistake.
+Contract schema 1, frame 2.2.0. Every build checks a machine against it and stops on a mistake.
 
 ## Files a machine brings
 
@@ -27,13 +27,14 @@ A machine never holds a file of the frame. Its own check suites go in `checks/`:
 | `offline` | string | yes | Name of the one-file copy, such as JT-60SA.html. |
 | `beforeData` | array |  | Extra scripts of the machine that load before data.js. |
 | `beforeMachine` | array |  | Extra scripts of the machine that load before machine.js. |
+| `numberedNames` | string |  | Why this machine numbers its pieces: official places, such as the octants of JET, or a count of the drawing that README.md explains. Never call a count of the drawing official. Without it the gate refuses numbered names. |
 
 ## `window.MACHINE` in config.js
 
 | Name | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `scale` | object | yes | Unit, ink thickness, floor ring, camera distance and closest zoom. |
-| `home` | object | yes | First view: az and el in degrees. |
+| `home` | object | yes | First view: az and el in degrees. cutWithout: part ids that the framing of the cutaway leaves out, such as beam boxes beside the machine. |
 | `legend` | array | yes | Tones and names in the material key. |
 | `draft` | string | yes | Title block of the Blueprint theme. |
 | `say` | string | yes | Example command for voice control. |
@@ -51,13 +52,15 @@ A machine never holds a file of the frame. Its own check suites go in `checks/`:
 | Name | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `setup` | function |  | Called once with window.__app after the page works. Add buttons here with app.addTool. |
+| `overview` | function |  | (box, app): called each time the Machine pane is drawn. Append what only this machine shows there. |
 | `visible` | function |  | (mesh, state, iso): return false to hide a mesh. |
 | `frame` | function |  | (t, dt): called every frame. Return true to draw again. |
 | `run` | function |  | (step, app): a run guide step with go: 'machine'. |
 | `toLink` | function |  | Returns [[key, value]] to keep the mode in the address. |
 | `fromLink` | function |  | (query): restores the mode from the address. |
 
-`setup` and `run` receive `window.__app`. A machine may call these: `addTool` `closeInstall` `endInspect` `homeView` `inspect` `iso` `openInstall` `plasmaUniforms` `redraw` `relink` `select` `setApart` `setExplode` `setFocus` `setMode` `setPlasma` `setSpread` `setStep` `setView` `showPane` `state` `toast`.
+`setup`, `run` and `overview` receive `window.__app`. A machine may call these: `addTool` `closeInstall` `el` `endInspect` `homeView` `inspect` `iso` `openDialog` `openInstall` `plasmaUniforms` `redraw` `refLinks` `relink` `select` `setApart` `setExplode` `setFocus` `setMode` `setPlasma` `setSolid` `setSpread` `setStep` `setView` `showPane` `specTable` `state` `toast` `withTerms`.
+`setSolid` acts on the tone of the mesh, so on every mesh with that tone.
 Everything else on it serves the checks and can change in a minor release.
 
 ## What `MachineGeometry.build` returns in machine.js
@@ -97,7 +100,7 @@ A step of `RUN` with `go: 'part'` can set `unit: n` or `apart: true`. `EXAMPLE.u
 
 | Name | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `IDENTITY` | object | yes | Name, operator, model and one line about the machine. |
+| `IDENTITY` | object | yes | Name, operator, model and one line about the machine. fullName: the name where the model does not stand beside it, such as MAST Upgrade. |
 | `GROUPS` | array | yes | Groups of the component list. |
 | `PARTS` | array | yes | Every part with its values and tags. |
 | `SOURCES` | array | yes | Every source with its address. |
@@ -106,10 +109,10 @@ A step of `RUN` with `go: 'part'` can set `unit: n` or `apart: true`. `EXAMPLE.u
 | `SUBDOCS` | object | yes | One sheet per sub-part. |
 | `HEADLINE` | array | yes | Key figures. |
 | `RUN` | array | yes | Steps of the run guide. |
-| `LAWSON` | object | yes | Points and notes of the Lawson chart. |
+| `LAWSON` | object | yes | Points and notes of the Lawson chart. projected: true draws a point hollow. |
 | `INSTALL` | object | yes | Kit header and unknowns. |
 | `VESSEL_VIEW` | object or null | yes | The enclosing shell, or null when none is drawn. |
-| `EXAMPLE` | object |  | The part opened by the link beside the name. |
+| `EXAMPLE` | object |  | The part opened by the link beside the name. link: an address of the page to open instead. |
 | `ASSEMBLY` | object |  | Parts that come apart together. |
 | `SUBMAP` | object |  | Sub-parts that share a sheet. |
 | `RUN_LEAD` | string |  | Sentence above the run guide. |

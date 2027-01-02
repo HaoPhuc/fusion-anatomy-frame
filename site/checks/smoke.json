@@ -77,7 +77,7 @@
      ]
     },
     {
-     "js": "return (!__app.iso.apart && __app.iso.focus ? 'PASS' : 'FAIL') + ' Esc 2 puts it back together, keeps the piece'"
+     "js": "window.__kept = __app.iso.pins.includes(__sample.sub); return (!__app.iso.apart && __app.iso.focus ? 'PASS' : 'FAIL') + ' Esc 2 puts it back together, keeps the piece'"
     },
     {
      "keys": [
@@ -85,10 +85,10 @@
      ]
     },
     {
-     "js": "return (!__app.iso.focus && __app.iso.part ? 'PASS' : 'FAIL') + ' Esc 3 shows every piece again'"
+     "js": "return __sample.one ? (!__app.iso.part && __app.state.select === __sample.apart ? 'PASS' : 'FAIL') + ' Esc 3 leaves inspect: the part has one piece' : (!__app.iso.focus && __app.iso.part ? 'PASS' : 'FAIL') + ' Esc 3 shows every piece again'"
     },
     {
-     "js": "return (__app.iso.pins.includes(__sample.sub) ? 'PASS' : 'FAIL') + ' Esc never closes a kept sheet'"
+     "js": "return ((__sample.one ? __kept : __app.iso.pins.includes(__sample.sub)) ? 'PASS' : 'FAIL') + ' Esc never closes a kept sheet'"
     },
     {
      "keys": [
@@ -96,7 +96,7 @@
      ]
     },
     {
-     "js": "return (!__app.iso.part && __app.state.select === __sample.apart ? 'PASS' : 'FAIL') + ' Esc 4 leaves inspect, part still selected'"
+     "js": "return __sample.one ? (!__app.state.select ? 'PASS' : 'FAIL') + ' Esc 4 clears the selection' : (!__app.iso.part && __app.state.select === __sample.apart ? 'PASS' : 'FAIL') + ' Esc 4 leaves inspect, part still selected'"
     },
     {
      "keys": [

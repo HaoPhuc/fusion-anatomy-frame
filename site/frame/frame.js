@@ -49,7 +49,7 @@ function showDialog(sources){
  for(const [title,desc] of [
  ['Explore','Drag or use arrow keys to orbit. Shift-drag or right-drag to pan. Scroll, pinch or press + and − to zoom. Press 0 to reset the view. On a touch screen, hold a finger still for a 3× magnifier.'],
  ...(vessel ? [[vessel.label, 'Press H or use the eye beside Cutaway to hide or restore '+vessel.names+' without moving the camera.']] : []),
- ['Choose a component','Press / to search. Select to read the record. '+(HAS_PLASMA?'Use the Plasma switch in Cutaway to see behind the plasma. ':'')+' Double-click, press I or use the arrow in the list to inspect. On a phone scroll down to the record and tap Diagram to return.'],
+ ['Choose a component','Press / to search. Select to read the record. '+(HAS_PLASMA?'Use the Plasma switch (P) in Cutaway to see behind the plasma. ':'')+' Double-click, press I or use the arrow in the list to inspect. On a phone scroll down to the record and tap Diagram to return.'],
  ['Separate the parts','E toggles the exploded view. In inspection use comma and period to cycle pieces and G for the ghost. Press T for a breakdown where available. Use [ and ] to adjust spread.'],
  ...(DOCS.HELP || []),
  ['Sheets and links','Hover to preview a sub-part. Click it to keep its sheet beside the model. Drag a sheet by its heading, resize it at the corner, and press Tidy (L) to put it back. S hides the sheets and Z zooms to one sub-part. On a phone, pull the sheet up to read it. Esc goes back one level. Copy link saves the current view. Local links require the same files.'],
@@ -312,6 +312,9 @@ const FRAG_HOLO = /* glsl */`
     vec3 c = uColor * (0.024 + 0.014 * w + 0.10 * rim) * (0.84 + 0.16 * scan);
     float kept = step(0.4, uLit);
     if (uLit > 0.2) c = c * mix(1.0, 1.15, kept) * mix(vec3(1.0), uLitC, mix(0.42, 0.58, kept)) + uLitC * (0.03 + 0.08 * rim);
+    #ifdef SOLID
+      c = uColor * (0.3 + 0.35 * w);
+    #endif
     gl_FragColor = vec4(c, 1.0);
   }`;
 const FRAG_GLASS = /* glsl */`
@@ -692,7 +695,7 @@ function insets() {
 function shownMesh(m){
  const pc=m.userData.piece,mode=m.userData.mode,id=m.userData.part;
  if(MACHINE.visible&&!MACHINE.visible(m,state,iso))return false;
- if(hiddenParts.has(id) && iso.part!==id)return false;
+ if(hiddenParts.has(id) && !inIso(id))return false;
  if(mode==='unit'||iso.unit)return !!iso.unit&&mode==='unit'&&iso.focus===pc;
  if(id==='plasma' && (!state.plasma||state.explode||iso.part) && iso.part!=='plasma')return false;
  if (!iso.part && state.cut&&!state.explode && (mode==='front'||pc.userData.front) && state.select!==id)return false;
@@ -718,6 +721,8 @@ function bounds(list,at=goal,sub=null,each=null){
  }
  return out;
 }
+// The cutaway may leave parts beside the machine out of its framing (home.cutWithout), so that the machine fills the view.
+const frameMachine=()=>{const out=state.cut&&!state.explode&&HOME.cutWithout;frameParts(out?pieces.filter(p=>!out.includes(p.userData.part)):pieces,1.08)};
 function frameParts(list,pad,sub=null){
  const {right,up,dir}=basis(goal.az,goal.el),open=iso.unit&&UNIT.open&&!sub,b=open?openBounds():bounds(list,goal,sub),ins=insets();
  const size=b.getSize(new V3()),c=b.getCenter(new V3());
@@ -780,7 +785,7 @@ function homeView(cut = false) {
   goal.az = HOME.az; goal.el = HOME.el;
   // Home frames where the pieces are headed (exploded or not); the line fade keeps the assembled zoom as its yardstick.
 
-  frameParts(pieces,1.08);
+  frameMachine();
   if (!state.explode) home.zoom = goal.zoom;
   if (cut) setTo(view, goal); else startGlide(0.8);
 }
@@ -898,7 +903,9 @@ function pixel(x, y) {
   const py = clamp(Math.floor((y * rtInk.height) / r.height), 0, rtInk.height - 1);
   const n = 4 * ((rtInk.height - 1 - py) * rtInk.width + px);
   const id = pickBuffer[n + 3] + 256 * (pickBuffer[n + 2] & 15);
-  return id > 0 ? solids[id - 1] || null : null;
+  const hit = id > 0 ? solids[id - 1] : null;
+  // Meshes that stand in for each other may share one id, such as two shapes of a plasma: then the one on screen was hit.
+  return hit && !hit.visible && solids.find((m) => m.visible && m.userData.inkId === id) || hit || null;
 }
 function pickAt(x,y,exact=false){
  let mesh=pixel(x,y);
@@ -935,15 +942,16 @@ function setExplode(on,frame=true) {
   $('bCut').setAttribute('aria-pressed',String(state.cut&&!on));
   $('bExplode').setAttribute('aria-pressed', String(state.explode));
   $('spreadWrap').hidden = !state.explode;
-  announce(state.explode ? 'Exploded' : 'Assembled');
+  syncVessel();
+  announce(!state.explode ? 'Assembled' : vesselOut() ? 'Exploded, without ' + vessel.names.toLowerCase() : 'Exploded');
   // An explicit action may move the camera; once the user has turned the view, it stays where they put it.
-  if (iso.part) frameIsolated(0.6); else if (frame&&homed) {frameParts(pieces,1.08);startGlide(.8)}
+  if (iso.part) frameIsolated(0.6); else if (frame&&homed) {frameMachine();if(HOME.cutWithout&&!state.explode)home.zoom=goal.zoom;startGlide(.8)}
   dirty = true;
 }
 function setSpread(v) {
   v = clamp(+v, 0.4, 2.5);
   if (iso.apart) { iso.apartSpread = v; $('sApart').value = v; $('oApart').textContent = v.toFixed(1)+'×'; frameIsolated(0.4); }
-  else { state.spread = v; $('sSpread').value = v; $('oSpread').textContent = `${v.toFixed(1)}×`; if (homed && !iso.part) {frameParts(pieces,1.08);startGlide(.5)} }
+  else { state.spread = v; $('sSpread').value = v; $('oSpread').textContent = `${v.toFixed(1)}×`; if (homed && !iso.part) {frameMachine();startGlide(.5)} }
   dirty = true;
 }
 function frameIsolated(dur = 0, delay = 0) {
@@ -979,7 +987,7 @@ function endInspect() {
   Object.assign(iso, { part: null, focus: null, apart: false, step: null, pins: [], hot: null, history: [] });
   state.select = was;
   refreshPieces(); refreshLit(); renderIsobar(); renderList(); renderRecord();
-  if (iso.saved) { const {az,el}=goal;setTo(goal, iso.saved);if(az!==goal.az||el!==goal.el){goal.az=az;goal.el=el;frameParts(pieces,1.08);} startGlide(1.2); }focusRecord();
+  if (iso.saved) { const {az,el}=goal;setTo(goal, iso.saved);if(az!==goal.az||el!==goal.el){goal.az=az;goal.el=el;frameMachine();} startGlide(1.2); }focusRecord();
   announce('Back to the assembly');
 }
 function setFocus(pc) {
@@ -1223,6 +1231,16 @@ if(UNIT){
  $('unitName').textContent=UNIT.name;$('unitBack').textContent='‹ '+UNIT.back;
  $('unitNum').onchange=e=>setUnit(+e.target.value);$('unitBack').onclick=()=>setUnit(0);
 }
+// Hologram adds light on light. A colour that carries a value, such as the direction of a coil current, is washed out by that: setSolid draws it solid there.
+function blend(m, holo) {
+  const glass = m.userData.tone === 'glass', solid = !!m.userData.solid;
+  m.blending = holo && !glass && !solid ? THREE.AdditiveBlending : THREE.NormalBlending; m.depthWrite = !glass && (!holo || solid);
+}
+function setSolid(mesh, on) {
+  const m = mesh.userData.colorMat; if (!!m.userData.solid === !!on) return;
+  m.userData.solid = !!on; m.defines = { ...m.defines }; if (on) m.defines.SOLID = 1; else delete m.defines.SOLID;
+  blend(m, U.uHolo.value > 0.5); m.needsUpdate = true; dirty = true;
+}
 // @component themes: The four themes: Colour, Greyscale, Blueprint and Hologram.
 function setTheme(name, o = {}) {
   if (name === 'drawing') name = 'lab';
@@ -1248,9 +1266,8 @@ function setTheme(name, o = {}) {
     const tone = m.userData.tone, glass = tone === 'glass';
     m.uniforms.uColor.value.copy(toneColorFor(tone, name));
     m.fragmentShader = glass ? FRAG_GLASS : holo ? FRAG_HOLO : greyscale ? FRAG_GREY : FRAG_COLOR;
-    m.blending = holo && !glass ? THREE.AdditiveBlending : THREE.NormalBlending;
+    blend(m, holo);
     m.transparent = glass || holo;
-    m.depthWrite = !glass && !holo;
     m.needsUpdate = true;
   }
   $('theme').value = name;
@@ -1343,11 +1360,14 @@ function setVisibility(parts, show) {
   if (hiddenParts.has(state.select)) select(null);
   else { refreshLit(); renderList(); }
 }
+// The machine can leave its vessel out of a view, such as the exploded one, with the visible hook. The button then waits.
+const vesselOut = () => !!(vessel && MACHINE.visible) && vessel.parts.every(p => piecesOf.get(p.id).every(pc => pc.children.every(m => !m.isMesh || !MACHINE.visible(m, state, iso))));
 function syncVessel() {
   if (!vessel) return;
-  const n = vessel.parts.filter(p => !hiddenParts.has(p.id)).length;
+  const out = vesselOut(), n = out ? 0 : vessel.parts.filter(p => !hiddenParts.has(p.id)).length;
+  vesselButton.disabled = out;
   vesselButton.setAttribute('aria-pressed', n === 0 ? 'false' : n === vessel.parts.length ? 'true' : 'mixed');
-  vesselButton.title = (n ? 'Hide ' : 'Show ') + vessel.names + ' (H)';
+  vesselButton.title = out ? vessel.names + (state.explode ? ' is left out of the exploded view' : ' is left out of this view') : (n ? 'Hide ' : 'Show ') + vessel.names + ' (H)';
 }
 if (vessel) {
   vesselButton.hidden = false;
@@ -1407,27 +1427,30 @@ function renderList(){
 }
 const machineDrawing = MACHINE.drawing(window.MachineGeometry.D);
 // The worked example: one part, or the whole assembly, laid open.
-function openExample(){const x=DOCS.EXAMPLE;if(x.unit){inspect(x.part);setUnit(x.unit);return}if(x.assembly){setAssembly(true,ASM.parts[0]);return}const list=piecesOf.get(x.part);inspect(x.part,list.find(p=>p.userData.best)||list[0]);setApart(true)}
+function openExample(){const x=DOCS.EXAMPLE;if(x.link){const k=linkKey;applyLink(x.link);linkKey=k;return}if(x.unit){inspect(x.part);setUnit(x.unit);return}if(x.assembly){setAssembly(true,ASM.parts[0]);return}const list=piecesOf.get(x.part);inspect(x.part,list.find(p=>p.userData.best)||list[0]);setApart(true)}
 // @component overview: The Machine pane: drawing, key figures and history.
 function overview(){
  const box=$('inspBody');
- const I=DOCS.IDENTITY;box.innerHTML='<h2 tabindex="-1">'+I.name+' <span class="model-name">'+I.model+'</span></h2><p class="machine-sub">'+I.kind+'<span class="maker">'+I.place+'</span></p><details class="overview-info"><summary>About the machine</summary><p class="machine-intro">'+I.intro+' </p></details><a class="viewport-link" href="#part='+DOCS.EXAMPLE.part+(DOCS.EXAMPLE.unit?'&unit='+DOCS.EXAMPLE.unit:(DOCS.EXAMPLE.assembly?'&asm=1':'')+'&apart=1')+'">'+DOCS.EXAMPLE.button+'</a><svg class="winding" viewBox="'+I.drawing+'" aria-hidden="true"></svg>';
+ const I=DOCS.IDENTITY;box.innerHTML='<h2 tabindex="-1">'+I.name+' <span class="model-name">'+I.model+'</span></h2><p class="machine-sub">'+I.kind+'<span class="maker">'+I.place+'</span></p><details class="overview-info"><summary>About the machine</summary><p class="machine-intro">'+I.intro+' </p></details><a class="viewport-link" href="'+(DOCS.EXAMPLE.link||'#part='+DOCS.EXAMPLE.part+(DOCS.EXAMPLE.unit?'&unit='+DOCS.EXAMPLE.unit:(DOCS.EXAMPLE.assembly?'&asm=1':'')+'&apart=1'))+'">'+DOCS.EXAMPLE.button+'</a><svg class="winding" viewBox="'+I.drawing+'" aria-hidden="true"></svg>';
  box.querySelector('.machine-intro').append(...DOCS.IDENTITY.tags.map(chip));
  box.querySelector('a.viewport-link').onclick=e=>{e.preventDefault();openExample();collapsePanel()};
  box.querySelector('.winding').innerHTML=machineDrawing;
+ if(window.__app)MACHINE.overview?.(box,window.__app); // what only this machine shows here. The first drawing waits for __app, below
 }
 // @component run-guide: The Run pane: how the machine works, step by step.
 // The run guide: one pulse as steps that move the view, then the history. Text, dates and tags come from DOCS.RUN and DOCS.HISTORY.
+const fullName=DOCS.IDENTITY.fullName||DOCS.IDENTITY.name; // for places that show the name without the model
 function runGuide(box){
  const go={
   home:(x)=>{endInspect();select(null);setMode(x.mode||'cut');setPlasma(x.plasma!==false);homeView()},
   part:(x)=>{inspect(x.part,x.piece?piecesOf.get(x.part).find(p=>p.userData.label===x.piece):null);if(x.unit)setUnit(x.unit);else if(x.apart)setApart(true)},
   example:()=>openExample(),
   machine:(x)=>MACHINE.run(x,window.__app)}; // a step that only this machine has
- box.replaceChildren(el('h2','','Run guide'),el('p','',DOCS.RUN_LEAD));
+ const terms=new Set(); // every word of the glossary is explained once
+ box.replaceChildren(el('h2','','Run guide'),withTerms(DOCS.RUN_LEAD||'',terms));
  DOCS.RUN.forEach((x,i)=>{
   const b=el('button','primary',(i+1)+'. '+x.title);b.onclick=()=>{go[x.go](x);collapsePanel()};
-  const p=el('p','',x.text+' ');p.append(...chips(x.tags));box.append(b,p);
+  const p=withTerms(x.text,terms);p.append(' ',...chips(x.tags));box.append(b,p);
  });
  const list=el('dl','history');
  for(const [date,text,tags] of DOCS.HISTORY||[]){const d=el('dd','',text+' ');d.append(...chips(tags));list.append(el('dt','',date),d)}
@@ -1455,7 +1478,7 @@ function lawsonPane(box){
  if(L.curve)put('path',{class:'curve',d:L.curve.points.map(([t,n],i)=>(i?'L':'M')+X(t).toFixed(1)+' '+Y(n).toFixed(1)).join('')});
  if(L.curve?.label)put('text',{class:'ref',x:X(L.curve.label[1]),y:Y(L.curve.label[2]),'text-anchor':'middle'},L.curve.label[0]);
  for(const p of L.points){
-   const c=put('circle',{class:'pt '+p.kind,cx:X(p.t),cy:Y(p.n),r:p.kind==='own'?6:4});
+   const c=put('circle',{class:'pt '+p.kind+(p.projected?' projected':''),cx:X(p.t),cy:Y(p.n),r:p.kind==='own'?6:4});
    const tip=document.createElementNS(ns,'title');tip.textContent=p.name+' · '+p.t+' keV · '+p.n.toExponential(1)+' keV s m⁻³';c.append(tip);
    const [dx,dy,anchor]=p.at||[9,4,'start'];
    put('text',{class:p.kind,x:X(p.t)+dx,y:Y(p.n)+dy,'text-anchor':anchor},p.name);
@@ -1490,7 +1513,7 @@ function showPane(tab){
 function preset(v){
  const angles={iso:[HOME.az,HOME.el],front:[-90,0],right:[0,0],back:[90,0],left:[180,0],top:[-90,89.99],bottom:[-90,-89.99]};
  [goal.az,goal.el]=angles[v];touched=true;
- if(iso.part)frameIsolated(.6);else{frameParts(pieces,1.08);startGlide(.6)}
+ if(iso.part)frameIsolated(.6);else{frameMachine();startGlide(.6)}
 }
 function fold(which,on){
  app.classList.toggle('fold-'+which,on);
@@ -1504,7 +1527,7 @@ function openDialog(title,...content){
 }
 function reference(){
  const box=el('article');
- box.append(el('h1','',DOCS.IDENTITY.name+' · '+DOCS.IDENTITY.model),el('p','',DOCS.IDENTITY.line+' Reference only. '+DOCS.IDENTITY.schematic));
+ box.append(el('h1','',DOCS.IDENTITY.fullName||DOCS.IDENTITY.name+' · '+DOCS.IDENTITY.model),el('p','',DOCS.IDENTITY.line+' Reference only. '+DOCS.IDENTITY.schematic));
  for(const p of DOCS.PARTS)box.append(el('h2','',p.name),el('p','',p.what),specTable(p.specs),el('p','',p.know));
  for(const d of Object.values(DOCS.SUBDOCS))box.append(el('h3','',d.title),specTable(d.rows),el('p','',d.note));
  {const L=DOCS.LAWSON,sci=n=>n.toExponential(1)+' keV s m⁻³';box.append(el('h2','','Lawson chart values'),el('p','',L.none||''),specTable([...L.points.map(p=>[p.name+' · '+p.what,p.t+' keV · '+sci(p.n),p.tag]),...(L.curve?[[L.curve.name,L.curve.what,L.curve.tag]]:[])]))}
@@ -1552,7 +1575,7 @@ function initWorkspace(){
  $('bInspectSelected').onclick=()=>inspect(state.select,state.selPiece);
  $('tsExplore').onclick=()=>{closeInstall();endInspect();select(null);fold('insp',false);collapsePanel()};
  $('tsDocs').onclick=()=>{
-  const doc='<!doctype html><meta charset="utf-8"><title>'+DOCS.IDENTITY.name+' · Study reference</title><style>body{max-width:50em;margin:auto;padding:2em;font:16px/1.5 system-ui}td{padding:6px;border-bottom:1px solid #ccc}.chip{margin-left:1em;font-size:smaller;color:#356}h2,h3{break-after:avoid}tr{break-inside:avoid}</style>'+reference().outerHTML;
+  const doc='<!doctype html><meta charset="utf-8"><title>'+fullName+' · Study reference</title><style>body{max-width:50em;margin:auto;padding:2em;font:16px/1.5 system-ui}td{padding:6px;border-bottom:1px solid #ccc}.chip{margin-left:1em;font-size:smaller;color:#356}h2,h3{break-after:avoid}tr{break-inside:avoid}</style>'+reference().outerHTML;
   const url=URL.createObjectURL(new Blob([doc],{type:'text/html'}));$('tsDocs').href=url;setTimeout(()=>URL.revokeObjectURL(url),20000);
  };
  for(const [id,panel] of [['bPanels','insp'],['bTopFold','top'],['openTop','top'],['openInsp','insp']])$(id).onclick=()=>fold(panel,!app.classList.contains('fold-'+panel));
@@ -1757,7 +1780,7 @@ function renderRecord() {
    if(iso.part&&UNIT.hint)box.append(el('p','sourceNote',UNIT.hint[iso.focus?1:0]));
   }
   if(iso.unit)box.append(el('p','',UNIT.name+' '+iso.unit+' of '+UNIT.count+(UNIT.note?' · '+UNIT.note:'')));
-  if(DOCS.EXAMPLE?.part===id&&!DOCS.EXAMPLE.unit&&!iso.part){
+  if(DOCS.EXAMPLE?.part===id&&!DOCS.EXAMPLE.unit&&!DOCS.EXAMPLE.assembly&&!iso.part){ // an assembly has its own button below
    const b=el('button','primary',DOCS.EXAMPLE.button);b.onclick=()=>{openExample();collapsePanel()};box.append(b);
   }
   if(inAsm(id)&&!iso.asm){
@@ -1951,7 +1974,7 @@ function applyLink(hash) {
   closeInstall();
   MACHINE.fromLink?.(q);
   setPlasma(q.get('plasma')!=='0');state.cut=q.get('cut')==='1'; setExplode(q.has('explode'));setGhost(q.get('ghost')!=='0');
-  if (q.has('explode')) {state.spread=clamp(+q.get('explode')||1,.4,2.5);$('sSpread').value=state.spread;$('oSpread').textContent=state.spread.toFixed(1)+'×';if(!q.has('part'))frameParts(pieces,1.08)}
+  if (q.has('explode')) {state.spread=clamp(+q.get('explode')||1,.4,2.5);$('sSpread').value=state.spread;$('oSpread').textContent=state.spread.toFixed(1)+'×';if(!q.has('part'))frameMachine()}
   const part = q.get('part');
   if (part && partById.has(part)) {
     const list = piecesOf.get(part), w = q.get('piece');
@@ -1967,7 +1990,7 @@ function applyLink(hash) {
     hud.zoom=iso.pins.find((x)=>slug(x)===q.get('show'))||null;
     refreshLit(); renderRecord(); frameIsolated();
   } else {
-    if (iso.part) endInspect();
+    if (iso.part) { endInspect(); if (state.explode) { frameMachine(); startGlide(.8); } } // not the view from before the inspection
     const selected=q.get('select')||null;
     select(selected,piecesOf.get(selected)?.find(p=>slug(p.userData.label)===q.get('piece'))||null);
   }
@@ -2493,7 +2516,8 @@ window.__app = {
   // Still: nothing glides or moves, the overlay is laid out and the address says what is on screen.
   ready: () => hasDrawn||install.open, still: () => !glide && !ov.dirty && location.hash === linkOf(), state, iso, view, goal, home, docs: DOCS, pieces, piecesOf,
   select, inspect, endInspect, setFocus, stepPiece, setExplode, setSpread, setApart, setStep, stepBy, setGhost, keep, unkeep, showMe, showPane, back,
-  install, openInstall, closeInstall, openJoint, kitOf, csvOf, buildPack, setTheme, homeView, addTool, setView: preset, plasmaUniforms, redraw: () => { dirty = true; ov.dirty = true; }, relink: writeLink, toast,
+  install, openInstall, closeInstall, openJoint, kitOf, csvOf, buildPack, setTheme, setSolid, homeView, addTool, setView: preset, plasmaUniforms, redraw: () => { dirty = true; ov.dirty = true; syncVessel(); }, relink: writeLink, toast,
+  el, openDialog, specTable, withTerms, refLinks,
   vesselIds: vessel ? vessel.parts.map(p => p.id) : [],
   linkOf, applyLink, boxOfPart, insets, toVerify, shipped: SHIPPED, sheetKey, phone: () => phone.matches,
   // Where a part (or one piece) is on the page, as client px: [x, y] of its box's centre, for clicks in scenarios.
@@ -2504,8 +2528,9 @@ window.__app = {
 };
 // ---------- Words of this machine that the page itself carries ----------
 { const I = DOCS.IDENTITY;
-  $('stage').setAttribute('aria-label', `3D model of ${I.name}. Drag to turn, right-drag to pan, scroll to zoom, double-click a part to inspect it on its own.`);
-  $('tsDocs').download = `${slug(I.name)}-reference.html`; $('tsDocs').title = `Download the ${I.name} study reference`; }
+  $('stage').setAttribute('aria-label', `3D model of ${fullName}. Drag to turn, right-drag to pan, scroll to zoom, double-click a part to inspect it on its own.`);
+  $('tsDocs').download = `${slug(fullName)}-reference.html`; $('tsDocs').title = `Download the ${fullName} study reference`; }
+if($('inspPanel').dataset.tab==='machine'){MACHINE.overview?.($('inspBody'),window.__app);ov.dirty=true}
 MACHINE.setup?.(window.__app); // after the page works: buttons and modes of this machine's own
 if (location.hash.length > 1 && MACHINE.fromLink) applyLink(location.hash);
 })();

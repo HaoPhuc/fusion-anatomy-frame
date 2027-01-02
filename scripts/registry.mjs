@@ -74,7 +74,8 @@ ${table(CONFIG)}
 
 ${table(HOOKS)}
 
-\`setup\` and \`run\` receive \`window.__app\`. A machine may call these: ${code(all(api, /\b(select|inspect|endInspect|setFocus|setExplode|setSpread|setApart|setStep|showPane|openInstall|closeInstall|addTool|setMode|setPlasma|homeView|setView|redraw|relink|toast|plasmaUniforms|state|iso)\b/g))}.
+\`setup\`, \`run\` and \`overview\` receive \`window.__app\`. A machine may call these: ${code(all(api, /\b(select|inspect|endInspect|setFocus|setExplode|setSpread|setApart|setStep|showPane|openInstall|closeInstall|addTool|setMode|setPlasma|homeView|setView|redraw|relink|toast|plasmaUniforms|state|iso|el|openDialog|specTable|withTerms|refLinks|setSolid)\b/g))}.
+\`setSolid\` acts on the tone of the mesh, so on every mesh with that tone.
 Everything else on it serves the checks and can change in a minor release.
 
 ## What \`MachineGeometry.build\` returns in machine.js
